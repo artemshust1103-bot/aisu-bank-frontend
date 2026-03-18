@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AISU Bank - The 67 Curse</title>
+    <style>
+        /* ... (Keeping all previous styles) ... */
+        :root { --primary: #764ba2; --secondary: #667eea; --success: #48bb78; --danger: #e53e3e; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 450px; background: white; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); overflow: hidden; position: relative; min-height: 650px; }
+        .header-tools { display: flex; justify-content: space-between; align-items: center; padding: 15px; background: #fff; border-bottom: 1px solid #eee; }
+        .btn-small { cursor: pointer; border: 1px solid #ddd; background: #f8f9fa; border-radius: 5px; padding: 5px 8px; font-size: 12px; font-weight: bold; }
+        .btn-add { background: var(--success); color: white; border: none; }
+        .btn-delete { background: var(--danger); color: white; border: none; margin-left: 5px; }
+        .account-picker { padding: 10px 20px; background: #f8f9fa; border-bottom: 1px solid #eee; display: flex; align-items: flex-end; gap: 10px; }
+        .selector-group { flex-grow: 1; }
+        select, input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ddd; box-sizing: border-box; margin-bottom: 5px; }
+        .balance-card { background: linear-gradient(135deg, var(--secondary) 0%, var(--primary) 100%); color: white; padding: 30px 20px; text-align: center; }
+        .amount { font-size: 2.5rem; font-weight: bold; margin: 10px 0; }
+        .page { display: none; padding: 20px; }
+        .active { display: block; }
+        .btn { width: 100%; padding: 12px; border: none; border-radius: 10px; color: white; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-deposit { background: var(--success); }
+        .btn-withdraw { background: var(--primary); }
+
+        /* MODALS */
+        .modal-overlay { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 100; justify-content: center; align-items: center; text-align: center; color: white; }
+        .modal-content { background: white; padding: 20px; border-radius: 15px; width: 80%; color: #333; }
+        
+        /* DOOM MODAL SPECIFIC */
+        #doom-modal h1 { color: #ff4444; font-size: 3rem; margin: 0; }
+        #doom-modal p { font-weight: bold; font-size: 1.2rem; color: white; }
+
+        table { width: 100%; margin-top: 20px; border-collapse: collapse; }
+        th { text-align: left; font-size: 0.8rem; color: #888; border-bottom: 1px solid #eee; padding: 10px 0; }
+        td { padding: 12px 0; border-bottom: 1px solid #fafafa; font-size: 0.9rem; }
+        .plus { color: var(--success); font-weight: bold; }
+        .minus { color: var(--danger); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-tools">
+        <button class="btn-small btn-add" onclick="toggleModal('user-modal', true)">+ ADD USER</button>
+        <button id="lang-toggle" class="btn-small" onclick="toggleLanguage()">EN / UA</button>
+    </div>
+
+    <div class="account-picker">
+        <div class="selector-group">
+            <label style="font-size: 0.7rem; color: #666;" data-key="switchUser">LOGGED IN AS:</label>
+            <select id="userSelector" onchange="switchUser(this.value)"></select>
+        </div>
+        <button class="btn-small btn-delete" onclick="deleteCurrentUser()">DEL</button>
+    </div>
+
+    <div id="main-page" class="page active">
+        <div class="balance-card">
+            <h3 data-key="balanceTitle" style="margin:0; opacity: 0.9;">Current Balance</h3>
+            <div class="amount"><span id="balance-val">0</span> AISU</div>
+        </div>
+        <button class="btn btn-deposit" onclick="switchPage('receive-page')" data-key="btnReceive">Receive Coins</button>
+        <button class="btn btn-withdraw" onclick="switchPage('send-page')" data-key="btnSend">Transfer Coins</button>
+        <h3 data-key="historyTitle" style="margin-top:25px">History</h3>
+        <table id="history-table">
+            <thead><tr><th data-key="thDate">Date</th><th data-key="thDesc">Desc</th><th data-key="thAmount">Amt</th></tr></thead>
+            <tbody id="history-body"></tbody>
+        </table>
+    </div>
+
+    <div id="receive-page" class="page">
+        <span onclick="switchPage('main-page')" style="cursor:pointer; color:var(--primary)">← Back</span>
+        <h2>Claim Rewards</h2>
+        <input type="number" id="claim-amt" placeholder="Amount to add">
+        <button class="btn btn-deposit" onclick="handleClaim()">Claim</button>
+    </div>
+
+    <div id="send-page" class="page">
+        <span onclick="switchPage('main-page')" style="cursor:pointer; color:var(--primary)">← Back</span>
+        <h2>Send Coins</h2>
+        <select id="recipient-select"></select>
+        <input type="number" id="send-amount" placeholder="Amount">
+        <button class="btn btn-withdraw" onclick="handleSend()">Confirm Transfer</button>
+    </div>
+
+    <div id="user-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h3>Create Account</h3>
+            <input type="text" id="new-username" placeholder="Name">
+            <input type="number" id="new-balance" value="100">
+            <button class="btn btn-deposit" onclick="addNewUser()">CREATE</button>
+            <button class="btn" style="background:#888" onclick="toggleModal('user-modal', false)">CANCEL</button>
+        </div>
+    </div>
+
+    <div id="doom-modal" class="modal-overlay" style="flex-direction: column;">
+        <h1>LOL 😂</h1>
+        <p>You hit 67!</p>
+        <p>SYSTEM ERROR: Account will be DELETED.</p>
+        <div style="font-size: 30px;">🗑️🔥</div>
+    </div>
+</div>
+
+<script>
+    const initialData = [{ id: Date.now(), name: "Admin", balance: 100, history: [] }];
+    let db = JSON.parse(localStorage.getItem('aisu_db')) || initialData;
+    let currentUserIndex = 0;
+    let currentLang = 'en';
+
+    function checkCurse() {
+        const user = db[currentUserIndex];
+        if (user && user.balance === 67) {
+            // Show the Lol message
+            document.getElementById('doom-modal').style.display = 'flex';
+            
+            // Wait 3 seconds, then delete
+            setTimeout(() => {
+                db.splice(currentUserIndex, 1);
+                currentUserIndex = 0;
+                document.getElementById('doom-modal').style.display = 'none';
+                updateUI();
+                alert("Account deleted successfully. Don't hit 67 next time!");
+            }, 3000);
+        }
+    }
+
+    function updateUI() {
+        if(db.length === 0) { db = [{ id: Date.now(), name: "NewUser", balance: 100, history: [] }]; currentUserIndex = 0; }
+        const user = db[currentUserIndex];
+        
+        document.getElementById('balance-val').innerText = user.balance;
+        document.getElementById('userSelector').innerHTML = db.map((u, i) => `<option value="${i}" ${i==currentUserIndex?'selected':''}>${u.name}</option>`).join('');
+        document.getElementById('recipient-select').innerHTML = db.filter((u, i) => i != currentUserIndex).map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+        document.getElementById('history-body').innerHTML = user.history.map(h => `<tr><td>${h.date}</td><td>${h.desc}</td><td class="${h.type}">${h.amt}</td></tr>`).reverse().join('');
+        
+        localStorage.setItem('aisu_db', JSON.stringify(db));
+        
+        // CHECK FOR THE CURSE!
+        checkCurse();
+    }
+
+    function handleSend() {
+        const targetId = document.getElementById('recipient-select').value;
+        const amt = parseInt(document.getElementById('send-amount').value);
+        const sender = db[currentUserIndex];
+        const receiver = db.find(u => u.id == targetId);
+
+        if(amt > sender.balance || isNaN(amt)) return alert("Invalid");
+        
+        sender.balance -= amt;
+        receiver.balance += amt;
+        sender.history.push({date: "Feb 18", desc: "Sent", amt: amt, type: "minus"});
+        receiver.history.push({date: "Feb 18", desc: "Recv", amt: amt, type: "plus"});
+        
+        switchPage('main-page');
+        updateUI(); 
+    }
+
+    function handleClaim() {
+        const amt = parseInt(document.getElementById('claim-amt').value);
+        if(isNaN(amt)) return;
+        db[currentUserIndex].balance += amt;
+        db[currentUserIndex].history.push({date: "Feb 18", desc: "Claim", amt: amt, type: "plus"});
+        switchPage('main-page');
+        updateUI();
+    }
+
+    function addNewUser() {
+        const name = document.getElementById('new-username').value;
+        const bal = parseInt(document.getElementById('new-balance').value);
+        db.push({ id: Date.now(), name: name, balance: bal, history: [] });
+        toggleModal('user-modal', false);
+        updateUI();
+    }
+
+    function deleteCurrentUser() { if(confirm("Delete?")) { db.splice(currentUserIndex, 1); currentUserIndex = 0; updateUI(); } }
+    function toggleModal(id, show) { document.getElementById(id).style.display = show ? 'flex' : 'none'; }
+    function switchUser(idx) { currentUserIndex = parseInt(idx); updateUI(); }
+    function switchPage(id) { document.querySelectorAll('.page').forEach(p => p.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+
+    updateUI();
+</script>
+</body>
+</html>
